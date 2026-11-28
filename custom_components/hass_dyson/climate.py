@@ -21,6 +21,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from .const import DOMAIN, celsius_to_decikelvin, decikelvin_to_celsius
 from .coordinator import DysonDataUpdateCoordinator
 from .entity import DysonEntity
+from .humidifier_status import target_key
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -221,7 +222,7 @@ class DysonClimateEntity(DysonEntity, ClimateEntity):  # type: ignore[misc]
             self._attr_current_humidity = None
 
         target_humidity = self.coordinator.device.get_state_value(
-            device_data, "humt", "0040"
+            device_data, target_key(device_data), "0040"
         )
         try:
             humidity_percent = int(target_humidity)

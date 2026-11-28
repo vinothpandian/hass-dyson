@@ -378,6 +378,11 @@ class DysonFan(DysonEntity, FanEntity):
                     self._attr_oscillating = True
                 else:
                     self._attr_oscillating = False
+                if self.coordinator.device.get_state_value(
+                    product_state, "fpwr", None
+                ) == "OFF" or not self._attr_is_on:
+                    self._attr_oscillating = False
+                    self._breeze_transition_pending = False
                 # If oscillation was turned on externally (app/remote) while we
                 # had a saved restore mode, that saved state is now stale.
                 if (

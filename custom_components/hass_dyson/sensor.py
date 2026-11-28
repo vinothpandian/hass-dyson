@@ -1493,6 +1493,15 @@ async def async_setup_entry(  # noqa: C901
             entities.extend(
                 [
                     DysonNextCleaningCycleSensor(coordinator),
+                    *[
+                        DysonHumidifierStatusSensor(coordinator, key, name)
+                        for key, name in (
+                            ("oscs", "Oscillation activity"),
+                            ("clcr", "Deep clean status"),
+                            ("ercd", "Stored error code"),
+                            ("wacd", "Warning code"),
+                        )
+                    ],
                     DysonCleaningTimeRemainingSensor(coordinator),
                 ]
             )
@@ -3165,6 +3174,13 @@ class DysonCleaningTimeRemainingSensor(DysonEntity, SensorEntity):
         try:
             product_state = self.coordinator.data.get("product-state", {})
 
+            from .humidifier_status import cleaning
+
+            if cleaning(product_state) is not True:
+                self._attr_native_value = None
+                super()._handle_coordinator_update()
+                return
+
             # Get clean/descale removal remaining (cdrr) - 4-digit response in minutes
             cleaning_time_remaining = self.coordinator.device.get_state_value(
                 product_state, "cdrr", "0000"
@@ -4405,3 +4421,24 @@ class DysonScheduledEventsSensor(DysonEntity, SensorEntity):
             "total_event_count": len(events),
             "events": [e.raw for e in active_events],
         }
+
+
+class DysonHumidifierStatusSensor(DysonEntity, SensorEntity):
+    """Expose reported telemetry without guessing undocumented codes."""
+
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    def __init__(
+        self, coordinator: DysonDataUpdateCoordinator, key: str, name: str
+    ) -> None:
+        super().__init__(coordinator)
+        self._key = key
+        self._attr_name = name
+        self._attr_unique_id = f"{coordinator.serial_number}_{key}"
+
+    @property
+    def native_value(self) -> str | None:
+        from .humidifier_status import value
+
+        result = value(self.coordinator.data.get("product-state", {}), self._key)
+        return result if isinstance(result, str) else None

@@ -149,10 +149,14 @@ async def async_setup_entry(
     # Filter replacement sensor — only for devices with air filters (EC category)
     if DEVICE_CATEGORY_EC in coordinator.device_category:
         entities.append(DysonFilterReplacementSensor(coordinator))
+        entities.append(DysonProductErrorsSensor(coordinator))
         _LOGGER.debug(
             "Adding filter replacement sensor for EC device %s",
             coordinator.serial_number,
         )
+
+    if "Humidifier" in coordinator.device_capabilities:
+        entities.append(DysonDeepCleanSensor(coordinator))
 
     # Add firmware update available sensor for cloud-discovered devices only
     # TODO: Temporarily disabled due to bug in libdyson-rest firmware update detection
@@ -770,3 +774,45 @@ class DysonMotionBinarySensor(DysonBLEEntity, BinarySensorEntity):  # type: igno
 #             self.coordinator.firmware_auto_update_enabled,
 #         )
 #         super()._handle_coordinator_update()
+
+
+class DysonProductErrorsSensor(DysonEntity, BinarySensorEntity):
+    """Report all product and module errors, including unknown fault codes."""
+
+    _attr_name = "Product errors"
+    _attr_device_class = BinarySensorDeviceClass.PROBLEM
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    def __init__(self, coordinator: DysonDataUpdateCoordinator) -> None:
+        super().__init__(coordinator)
+        self._attr_unique_id = f"{coordinator.serial_number}_product_errors"
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        from .humidifier_status import active_errors
+
+        device = self.coordinator.device
+        faults = getattr(device, "_faults_data", {}) if device else {}
+        return {"active_errors": active_errors(faults)}
+
+    @property
+    def is_on(self) -> bool | None:
+        errors = self.extra_state_attributes["active_errors"]
+        return bool(errors) if errors is not None else None
+
+
+class DysonDeepCleanSensor(DysonEntity, BinarySensorEntity):
+    """Report whether the device is running its deep clean cycle."""
+
+    _attr_name = "Deep clean running"
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    def __init__(self, coordinator: DysonDataUpdateCoordinator) -> None:
+        super().__init__(coordinator)
+        self._attr_unique_id = f"{coordinator.serial_number}_deep_clean_running"
+
+    @property
+    def is_on(self) -> bool | None:
+        from .humidifier_status import cleaning
+
+        return cleaning(self.coordinator.data.get("product-state", {}))

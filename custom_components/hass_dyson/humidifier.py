@@ -6,6 +6,7 @@ import logging
 from typing import Any
 
 from homeassistant.components.humidifier import (
+    HumidifierAction,
     HumidifierDeviceClass,
     HumidifierEntity,
     HumidifierEntityFeature,
@@ -18,6 +19,7 @@ from .const import DOMAIN
 from .coordinator import DysonDataUpdateCoordinator
 from .device_utils import mask_serial
 from .entity import DysonEntity
+from .humidifier_status import target_key
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -138,7 +140,7 @@ class DysonHumidifierEntity(DysonEntity, HumidifierEntity):  # type: ignore[misc
 
         # Target humidity
         target_humidity = self.coordinator.device.get_state_value(
-            device_data, "humt", "0040"
+            device_data, target_key(device_data), "0040"
         )
         try:
             humidity_percent = int(target_humidity)
@@ -318,6 +320,14 @@ class DysonHumidifierEntity(DysonEntity, HumidifierEntity):  # type: ignore[misc
             )
 
     @property
+    def action(self) -> HumidifierAction | None:
+        """Return actual humidifier activity."""
+        from .humidifier_status import action
+
+        result = action(self.coordinator.data.get("product-state", {}))
+        return HumidifierAction(result) if result is not None else None
+
+    @property
     def extra_state_attributes(self) -> dict[str, Any] | None:
         """Return humidifier-specific state attributes."""
         if not self.coordinator.device:
@@ -345,5 +355,10 @@ class DysonHumidifierEntity(DysonEntity, HumidifierEntity):  # type: ignore[misc
         attributes["humidity_auto_raw"] = humidity_auto
         attributes["current_humidity_raw"] = current_humidity_raw
         attributes["target_humidity_raw"] = target_humidity_raw
+
+        from .humidifier_status import value
+
+        for key in ("msta", "rect", "oscs", "clcr", "psta", "ercd", "wacd"):
+            attributes[key] = value(device_data, key)
 
         return attributes
