@@ -1,4 +1,28 @@
-# Dyson Integration for Home Assistant
+# Dyson PH03 Testing Fork for Home Assistant
+
+This is **vinothpandian's testing fork** of [cmgrayb/hass-dyson](https://github.com/cmgrayb/hass-dyson), focused on the **Dyson Purifier Humidify+Cool PH03 (White/Silver)**.
+
+**Credit:** The original integration was created and is maintained upstream by [cmgrayb](https://github.com/cmgrayb), with contributions from the upstream community. This fork builds on their work. Thanks also to [tomwellnitz](https://github.com/tomwellnitz) for the telemetry and discussion in [issue #553](https://github.com/cmgrayb/hass-dyson/issues/553). The original [MIT license](LICENSE) and notices remain intact.
+
+## PH03 test release: v0.39.1b1
+
+This beta adds humidifier activity, Auto humidity targets, generic product/module fault reporting, deep-clean status and countdown gating, raw diagnostic codes, and powered-off oscillation reporting. Local regression tests pass; **PH03 hardware validation is still pending**. It is not an official upstream release or a claim of complete device support.
+
+- **Repository:** `vinothpandian/hass-dyson`
+- **Marketplace name:** Dyson PH03 Testing Fork
+- **Release:** [v0.39.1b1](https://github.com/vinothpandian/hass-dyson/releases/tag/v0.39.1b1)
+- **Installation asset:** `hass_dyson.zip`
+- **Integration version:** `0.39.1b1`
+- **Hardware checks:** [PH03 validation checklist](docs/PH03_VALIDATION.md)
+
+Install the tagged beta release, not `main`. The marketplace configuration expects a ZIP attached to a GitHub release; a branch by itself has no release asset. Enable beta releases if the version picker hides this release, then refresh the repository information and select `v0.39.1b1`. Restart Home Assistant after installation.
+
+This fork retains the `hass_dyson` integration domain and replaces the existing integration files. Back up your installation before switching. Remote deep-clean initiation and Dyson app schedule synchronization are not implemented by this patch.
+
+## Original integration documentation
+
+The upstream feature descriptions below describe the broader integration. They do not establish PH03 hardware verification for this fork.
+
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/cmgrayb/hass-dyson/main/custom_components/hass_dyson/brand/logo.png" alt="Dyson Logo" width="400"/>
@@ -7,10 +31,10 @@
 
 <!-- Badge Links -->
 
-[releases-shield]: https://img.shields.io/github/release/cmgrayb/hass-dyson.svg?style=for-the-badge
-[releases]: https://github.com/cmgrayb/hass-dyson/releases
-[commits-shield]: https://img.shields.io/github/commit-activity/y/cmgrayb/hass-dyson.svg?style=for-the-badge
-[commits]: https://github.com/cmgrayb/hass-dyson/commits/main
+[releases-shield]: https://img.shields.io/github/release/vinothpandian/hass-dyson.svg?style=for-the-badge
+[releases]: https://github.com/vinothpandian/hass-dyson/releases
+[commits-shield]: https://img.shields.io/github/commit-activity/y/vinothpandian/hass-dyson.svg?style=for-the-badge
+[commits]: https://github.com/vinothpandian/hass-dyson/commits/main
 [license-shield]: https://img.shields.io/github/license/cmgrayb/hass-dyson.svg?style=for-the-badge
 [codecov-shield]: https://img.shields.io/codecov/c/github/cmgrayb/hass-dyson?token=AG0CK5SE4R&style=for-the-badge
 [codecov]: https://codecov.io/github/cmgrayb/hass-dyson
@@ -18,7 +42,7 @@
 [![GitHub Release][releases-shield]][releases]
 [![GitHub Activity][commits-shield]][commits]
 [![License][license-shield]](LICENSE)
-[![Codecov][codecov-shield]][codecov]
+
 
 A core-ready Home Assistant integration for Dyson air purifiers, heaters, humidifiers, fans, lights, and robotic vacuums featuring real-time MQTT communication, BLE proxy compatibility, and complete platform coverage.
 
