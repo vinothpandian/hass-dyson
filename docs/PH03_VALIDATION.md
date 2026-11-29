@@ -90,6 +90,13 @@ was `OFF`. The original power, speed, and paused 90° settings were restored.
 The b4 candidate uses this command for its stationary preset and keeps a paused
 90° sweep distinct. Restarting oscillation from the stationary center selects 45°.
 
+The installed [v0.39.1b4](https://github.com/vinothpandian/hass-dyson/releases/tag/v0.39.1b4)
+round-tripped through Home Assistant on the exact PH03. Selecting 0° reported
+both angles at 175° and activity `OFF`. The fan toggle resumed at 45° and the
+device reported activity `ON`. Power, speed, mode and paused angle were restored.
+No MyDyson schedules were present. Local tests reported 3,305 passed and 2 skipped.
+The integration has 70 fewer runtime lines than b1.
+
 ## Changes
 
 - Humidifier activity comes from msta, with power/off state taking precedence.
