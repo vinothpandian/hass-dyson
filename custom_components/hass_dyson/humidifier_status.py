@@ -2,6 +2,8 @@
 
 from typing import Any
 
+PH03_CENTER = 175
+
 
 def value(state: dict[str, Any], key: str) -> Any:
     """Read a snapshot or the new value in a state transition."""
@@ -9,6 +11,16 @@ def value(state: dict[str, Any], key: str) -> Any:
     if isinstance(result, list):
         return result[-1] if result else None
     return result
+
+
+def ph03_centered_airflow(model: str | None, state: dict[str, Any]) -> bool:
+    """Recognize the PH03 stationary center without treating a paused sweep as 0°."""
+    point = f"{PH03_CENTER:04d}"
+    return (
+        model == "PH03"
+        and value(state, "ancp") == "CUST"
+        and value(state, "osal") == value(state, "osau") == point
+    )
 
 
 def humidity_percent(raw: Any) -> int | None:

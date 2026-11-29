@@ -6,7 +6,7 @@ This is **vinothpandian's testing fork** of [cmgrayb/hass-dyson](https://github.
 
 ## PH03 test release
 
-Candidate [v0.39.1b3](https://github.com/vinothpandian/hass-dyson/releases/tag/v0.39.1b3) adds room humidity in the control entities and clearer overnight schedules. The candidate also shows the retail model when Dyson reports it and skips creating a formaldehyde sensor for a confirmed PH03.
+Candidate [v0.39.1b4](https://github.com/vinothpandian/hass-dyson/releases/tag/v0.39.1b4) adds room humidity in the control entities, the stationary PH03 preset and clearer overnight schedules. The candidate also shows the retail model when Dyson reports it and skips creating a formaldehyde sensor for a confirmed PH03.
 
 Select the tagged release in HACS under **Dyson PH03 Testing Fork**. Enable beta releases if it is hidden, then refresh the repository information. HACS downloads `hass_dyson.zip` from the release. Restart Home Assistant after installation. The previous [v0.39.1b1](https://github.com/vinothpandian/hass-dyson/releases/tag/v0.39.1b1) remains available for rollback.
 

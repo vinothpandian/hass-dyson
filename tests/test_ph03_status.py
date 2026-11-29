@@ -1,4 +1,6 @@
-"""Humidify+Cool telemetry regression cases from upstream issue 553."""
+"""Humidify+Cool telemetry and control regressions."""
+
+from unittest.mock import AsyncMock
 
 import pytest
 
@@ -8,7 +10,9 @@ from custom_components.hass_dyson.binary_sensor import (
 )
 from custom_components.hass_dyson.climate import DysonClimateEntity
 from custom_components.hass_dyson.device import DysonDevice
+from custom_components.hass_dyson.fan import DysonFan
 from custom_components.hass_dyson.humidifier import DysonHumidifierEntity
+from custom_components.hass_dyson.select import DysonOscillationModeSelect
 from custom_components.hass_dyson.sensor import (
     DysonCleaningTimeRemainingSensor,
     DysonHumidifierStatusSensor,
@@ -117,8 +121,6 @@ def test_raw_status(pure_mock_coordinator):
 def test_fan_off_retains_oscillation_setting(
     pure_mock_coordinator, pure_mock_sensor_entity
 ):
-    from custom_components.hass_dyson.fan import DysonFan
-
     pure_mock_coordinator.data = {
         "product-state": {"fpwr": "OFF", "oson": "ON", "fnsp": "0004"}
     }
@@ -126,6 +128,44 @@ def test_fan_off_retains_oscillation_setting(
     entity._oscillation_supported = True
     entity._handle_coordinator_update()
     assert entity.oscillating is False
+
+
+async def test_ph03_center_position(pure_mock_coordinator, pure_mock_sensor_entity):
+    coordinator = pure_mock_coordinator
+    coordinator.device.model = "PH03"
+    coordinator.device_capabilities = ["Humidifier", "AdvanceOscillationDay1"]
+    coordinator.device.set_oscillation_angles = AsyncMock()
+    coordinator.device.set_oscillation_preset = AsyncMock()
+    state = {
+        "fpwr": "ON",
+        "fnsp": "0004",
+        "oson": "ON",
+        "ancp": "CUST",
+        "osal": "0175",
+        "osau": "0175",
+        "oscs": "OFF",
+    }
+    coordinator.data = {"product-state": state}
+    selector = DysonOscillationModeSelect(coordinator)
+    fan = pure_mock_sensor_entity(DysonFan, coordinator)
+    fan._oscillation_supported = True
+
+    fan._handle_coordinator_update()
+    assert selector.current_option == "0°"
+    assert fan.oscillating is False
+    await selector.async_select_option("0°")
+    coordinator.device.set_oscillation_angles.assert_awaited_once_with(175, 175)
+    await fan.async_oscillate(True)
+    coordinator.device.set_oscillation_preset.assert_awaited_once_with(45, 152, 197)
+
+    state.update(ancp="0090", oson="OFF")
+    assert selector._detect_mode_from_angles() == "90°"
+
+    coordinator.device.model = "PH04"
+    state.update(ancp="CUST", oson="ON")
+    other = DysonOscillationModeSelect(coordinator)
+    assert "0°" not in other.options
+    assert other.current_option == "Custom"
 
 
 def test_retail_model_is_shown_separately_from_mqtt_prefix(pure_mock_hass):

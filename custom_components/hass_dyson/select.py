@@ -19,6 +19,7 @@ from .const import (
 )
 from .coordinator import DysonDataUpdateCoordinator
 from .entity import DysonEntity
+from .humidifier_status import PH03_CENTER, ph03_centered_airflow
 from .spot_scrub_room_select import async_setup_room_selects
 from .spot_scrub_select import DysonSpotScrubCleaningModeSelect
 
@@ -123,6 +124,8 @@ class DysonOscillationModeSelect(DysonEntity, SelectEntity):
         # Breeze mode is only available on devices that also have Humidifier capability
         if "Humidifier" in coordinator.device_capabilities:
             self._attr_options.insert(self._attr_options.index("Custom"), "Breeze")
+        if getattr(coordinator.device, "model", None) == "PH03":
+            self._attr_options.insert(0, "0°")
         # ``_saved_sweep_midpoint`` stores the HA-computed midpoint of osal/osau
         # (i.e. (osal + osau) / 2) before entering 350° mode so that the fan's
         # pointing direction can be restored when the user leaves 350° mode.
@@ -198,6 +201,8 @@ class DysonOscillationModeSelect(DysonEntity, SelectEntity):
 
         ancp = self.coordinator.device.get_state_value(product_state, "ancp", "")
 
+        if ph03_centered_airflow(self.coordinator.device.model, product_state):
+            return "0°"
         if ancp == "BRZE" and "Breeze" in self._attr_options:
             return "Breeze"
 
@@ -400,6 +405,11 @@ class DysonOscillationModeSelect(DysonEntity, SelectEntity):
             return
 
         try:
+            if option == "0°" and option in self._attr_options:
+                await self.coordinator.device.set_oscillation_angles(
+                    PH03_CENTER, PH03_CENTER
+                )
+                return
             if option == "Breeze":
                 await self.coordinator.device.set_oscillation_breeze()
                 return
@@ -480,7 +490,9 @@ class DysonOscillationModeSelect(DysonEntity, SelectEntity):
         # Settled Breeze state is oson=ON (device manages its own oscillation
         # internally); oson=OFF always means oscillation is genuinely disabled.
         oson = self.coordinator.device.get_state_value(product_state, "oson", "OFF")
-        oscillation_enabled: bool = oson == "ON"
+        oscillation_enabled = oson == "ON" and not ph03_centered_airflow(
+            self.coordinator.device.model, product_state
+        )
         attributes["oscillation_enabled"] = oscillation_enabled  # type: ignore[assignment]
 
         # Current angle configuration

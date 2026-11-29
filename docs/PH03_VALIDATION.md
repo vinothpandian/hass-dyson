@@ -84,6 +84,12 @@ The schedule sensor recovered to disabled with zero stored events. The failed
 0° option was absent. The b3 suite passed 3,304 tests with 2 skipped, and runtime
 code is 106 lines smaller than the baseline.
 
+With b3 running, the PH03 accepted the existing fixed-angle action at `175°`
+for both limits. After the command settled, the reported oscillation activity
+was `OFF`. The original power, speed, and paused 90° settings were restored.
+The b4 candidate uses this command for its stationary preset and keeps a paused
+90° sweep distinct. Restarting oscillation from the stationary center selects 45°.
+
 ## Changes
 
 - Humidifier activity comes from msta, with power/off state taking precedence.

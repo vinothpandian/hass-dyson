@@ -54,6 +54,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from .const import DOMAIN, celsius_to_decikelvin, decikelvin_to_celsius
 from .coordinator import DysonDataUpdateCoordinator
 from .entity import DysonEntity
+from .humidifier_status import PH03_CENTER, ph03_centered_airflow
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -364,7 +365,9 @@ class DysonFan(DysonEntity, FanEntity):
                 # two-step Breeze transition the device briefly reports oson=OFF
                 # before re-engaging.  Honour _breeze_transition_pending so the
                 # fan entity doesn't flicker to oscillating=False mid-transition.
-                if oson == "ON":
+                if oson == "ON" and not ph03_centered_airflow(
+                    getattr(self.coordinator.device, "model", None), product_state
+                ):
                     self._attr_oscillating = True
                     # Settled Breeze state reached — clear pending flag.
                     if self._breeze_transition_pending and ancp == "BRZE":
@@ -378,9 +381,11 @@ class DysonFan(DysonEntity, FanEntity):
                     self._attr_oscillating = True
                 else:
                     self._attr_oscillating = False
-                if self.coordinator.device.get_state_value(
-                    product_state, "fpwr", None
-                ) == "OFF" or not self._attr_is_on:
+                if (
+                    self.coordinator.device.get_state_value(product_state, "fpwr", None)
+                    == "OFF"
+                    or not self._attr_is_on
+                ):
                     self._attr_oscillating = False
                     self._breeze_transition_pending = False
                 # If oscillation was turned on externally (app/remote) while we
@@ -825,11 +830,11 @@ class DysonFan(DysonEntity, FanEntity):
             return
 
         try:
+            product_state = self.coordinator.data.get("product-state", {})
             if not oscillating:
                 # Save the current mode so toggling back on can restore it.
                 # Detect active Breeze via ancp=BRZE (oson=ON is implied when
                 # the user can press the off toggle).
-                product_state = self.coordinator.data.get("product-state", {})
                 ancp = self.coordinator.device.get_state_value(
                     product_state, "ancp", ""
                 )
@@ -838,6 +843,14 @@ class DysonFan(DysonEntity, FanEntity):
                 )
                 # Vendor app sends only {oson: OFF} — no ancp override needed.
                 await self.coordinator.device.set_oscillation(oscillating)
+            elif ph03_centered_airflow(
+                getattr(self.coordinator.device, "model", None), product_state
+            ):
+                self._saved_oscillation_mode_for_restore = None
+                self._breeze_transition_pending = False
+                await self.coordinator.device.set_oscillation_preset(
+                    45, PH03_CENTER - 23, PH03_CENTER + 22
+                )
             else:
                 # Restore the mode that was active when oscillation was turned off.
                 if self._saved_oscillation_mode_for_restore == "Breeze":
@@ -853,7 +866,6 @@ class DysonFan(DysonEntity, FanEntity):
                     # device rejects oson=ON because there is no sweep range.
                     # Expand to the minimum step (5°) centered on the pointing
                     # angle before turning oscillation on so the device accepts it.
-                    product_state = self.coordinator.data.get("product-state", {})
                     osal = self.coordinator.device.get_state_value(
                         product_state, "osal", "0000"
                     )
