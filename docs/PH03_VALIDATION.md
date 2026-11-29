@@ -78,6 +78,12 @@ Local tests passed on the baseline and b2. The work adds no runtime dependencies
 or custom frontend code. The PH03 workflow checklist still has pending rows, so
 the 10x comparison is unverified.
 
+Home Assistant also loaded [v0.39.1b3](https://github.com/vinothpandian/hass-dyson/releases/tag/v0.39.1b3).
+The exact PH03 device reported 50% in the sensor, humidifier, and climate entity.
+The schedule sensor recovered to disabled with zero stored events. The failed
+0° option was absent. The b3 suite passed 3,304 tests with 2 skipped, and runtime
+code is 106 lines smaller than the baseline.
+
 ## Changes
 
 - Humidifier activity comes from msta, with power/off state taking precedence.
