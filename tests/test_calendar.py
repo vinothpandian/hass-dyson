@@ -190,6 +190,33 @@ class TestExpandScheduleToCalendarEvents:
         assert result[0].start == datetime(2026, 5, 18, 6, 0, tzinfo=UTC)
         assert result[0].end == datetime(2026, 5, 18, 23, 0, tzinfo=UTC)
 
+    def test_overnight_power_schedule_keeps_the_start_day(self):
+        from custom_components.hass_dyson.calendar import (
+            expand_schedule_to_calendar_events,
+        )
+
+        power_on = _make_event(
+            start_time="22:00:00",
+            days=[1],
+            settings={"fpwr": "ON", "hume": "HUMD", "humt": "0050"},
+        )
+        power_off = _make_event(
+            start_time="06:00:00", days=[2], settings={"fpwr": "OFF"}
+        )
+        data = _make_data([power_off, power_on])
+        tuesday = datetime(2026, 5, 19, 0, 0, tzinfo=UTC)
+
+        result = expand_schedule_to_calendar_events(
+            data, tuesday, tuesday + timedelta(days=1), local_tz=UTC
+        )
+
+        assert len(result) == 1
+        event = result[0]
+        assert event.start == tuesday - timedelta(hours=2)
+        assert event.end == tuesday + timedelta(hours=6)
+        assert "Humidify to 50%" in event.summary
+        assert "Power off" in event.description
+
     def test_two_groups_produce_two_events_per_day(self):
         """Two distinct groupIds each produce their own calendar event."""
         from custom_components.hass_dyson.calendar import (

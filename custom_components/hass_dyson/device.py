@@ -162,6 +162,7 @@ class DysonDevice:
         cloud_credential: str | None = None,
         device_category: list[str] | None = None,
         mqtt_client_id: str | None = None,
+        model: str | None = None,
     ) -> None:
         """Initialize the device wrapper."""
         self.hass = hass
@@ -170,6 +171,7 @@ class DysonDevice:
         self.host = host  # Local host
         self.credential = credential  # Local credential
         self.mqtt_prefix = mqtt_prefix
+        self.model = model
         self.capabilities = capabilities or []
         self.device_category = device_category or ["ec"]
         self._mqtt_client_id = mqtt_client_id
@@ -2515,7 +2517,8 @@ class DysonDevice:
             "identifiers": {(DOMAIN, self.serial_number)},
             "name": f"Dyson {self.serial_number}",
             "manufacturer": "Dyson",
-            "model": self.mqtt_prefix,  # Use MQTT prefix as model indicator
+            "model": self.model or self.mqtt_prefix,
+            "model_id": self.mqtt_prefix,
             "sw_version": self._firmware_version,
         }
 
@@ -3716,8 +3719,8 @@ class DysonDevice:
         """Set oscillation to a named preset angle.
 
         Uses ``ancp`` (Angle Current Preset) to select the pre-defined
-        oscillation angle.  ``oson=ON`` is always included so that selecting
-        a preset activates oscillation, matching the Dyson app.
+        oscillation angle. A nonzero preset starts oscillation. The stationary
+        0° preset turns oscillation off.
 
         When *lower* and *upper* are provided the command includes explicit
         ``osal``/``osau`` values.  This is required when the device is in
@@ -3725,22 +3728,22 @@ class DysonDevice:
         on without a valid sweep range.
 
         Args:
-            preset_angle: One of 45, 90, 180, or 350 degrees.
+            preset_angle: One of 0, 45, 90, 180, or 350 degrees.
             lower: Optional lower oscillation angle in degrees (0-350).
             upper: Optional upper oscillation angle in degrees (0-350).
 
         Raises:
             ValueError: If *preset_angle* is not one of the supported values.
         """
-        if preset_angle not in (45, 90, 180, 350):
+        if preset_angle not in (0, 45, 90, 180, 350):
             raise ValueError(
-                f"Invalid preset angle {preset_angle}°. Must be 45, 90, 180, or 350."
+                f"Invalid preset angle {preset_angle}°. Must be 0, 45, 90, 180, or 350."
             )
 
         ancp_str = f"{preset_angle:04d}"
         command: dict[str, str] = {
             "ancp": ancp_str,  # Angle Current Preset (e.g. "0045")
-            "oson": "ON",  # Selecting a preset always enables oscillation
+            "oson": "ON" if preset_angle else "OFF",
         }
         if lower is not None and upper is not None:
             command["osal"] = f"{lower:04d}"  # Oscillation angle lower

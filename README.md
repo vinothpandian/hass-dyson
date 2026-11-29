@@ -4,20 +4,13 @@ This is **vinothpandian's testing fork** of [cmgrayb/hass-dyson](https://github.
 
 **Credit:** The original integration was created and is maintained upstream by [cmgrayb](https://github.com/cmgrayb), with contributions from the upstream community. This fork builds on their work. Thanks also to [tomwellnitz](https://github.com/tomwellnitz) for the telemetry and discussion in [issue #553](https://github.com/cmgrayb/hass-dyson/issues/553). The original [MIT license](LICENSE) and notices remain intact.
 
-## PH03 test release: v0.39.1b1
+## PH03 test release
 
-This beta adds humidifier activity, Auto humidity targets, generic product/module fault reporting, deep-clean status and countdown gating, raw diagnostic codes, and powered-off oscillation reporting. Local regression tests pass; **PH03 hardware validation is still pending**. It is not an official upstream release or a claim of complete device support.
+Candidate [v0.39.1b2](https://github.com/vinothpandian/hass-dyson/releases/tag/v0.39.1b2) adds room humidity in the control entities, a 0° oscillation preset, and clearer overnight schedules. The candidate also shows the retail model when Dyson reports it and skips creating a formaldehyde sensor for a confirmed PH03.
 
-- **Repository:** `vinothpandian/hass-dyson`
-- **Marketplace name:** Dyson PH03 Testing Fork
-- **Release:** [v0.39.1b1](https://github.com/vinothpandian/hass-dyson/releases/tag/v0.39.1b1)
-- **Installation asset:** `hass_dyson.zip`
-- **Integration version:** `0.39.1b1`
-- **Hardware checks:** [PH03 validation checklist](docs/PH03_VALIDATION.md)
+Select the tagged release in HACS under **Dyson PH03 Testing Fork**. Enable beta releases if it is hidden, then refresh the repository information. HACS downloads `hass_dyson.zip` from the release. Restart Home Assistant after installation. The previous [v0.39.1b1](https://github.com/vinothpandian/hass-dyson/releases/tag/v0.39.1b1) remains available for rollback.
 
-Install the tagged beta release, not `main`. The marketplace configuration expects a ZIP attached to a GitHub release; a branch by itself has no release asset. Enable beta releases if the version picker hides this release, then refresh the repository information and select `v0.39.1b1`. Restart Home Assistant after installation.
-
-This fork retains the `hass_dyson` integration domain and replaces the existing integration files. Back up your installation before switching. Remote deep-clean initiation and Dyson app schedule synchronization are not implemented by this patch.
+The fork uses the existing `hass_dyson` integration domain. See the [PH03 validation checklist](docs/PH03_VALIDATION.md) for live results and checks still pending.
 
 ## Original integration documentation
 

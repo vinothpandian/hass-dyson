@@ -22,6 +22,7 @@ from homeassistant.util import dt as dt_util
 from .const import DOMAIN
 from .coordinator import DysonDataUpdateCoordinator
 from .entity import DysonEntity
+from .humidifier_status import humidity_percent
 from .sensor import _device_product_type, _schedule_cache
 
 _LOGGER = logging.getLogger(__name__)
@@ -83,6 +84,8 @@ def _describe_settings(settings: dict[str, Any]) -> str:
         return ""
     parts: list[str] = []
     # EC fan settings
+    if settings.get("fpwr") == "OFF":
+        parts.append("Power off")
     if settings.get("nmod") == "ON":
         parts.append("Night Mode")
     if settings.get("auto") == "ON":
@@ -92,6 +95,11 @@ def _describe_settings(settings: dict[str, Any]) -> str:
         parts.append(f"Speed {speed}")
     if settings.get("oson") == "ON":
         parts.append("Oscillating")
+    if settings.get("haut") == "ON":
+        parts.append("Auto humidification")
+    elif settings.get("hume") == "HUMD":
+        humidity = humidity_percent(settings.get("humt"))
+        parts.append("Humidify" if humidity is None else f"Humidify to {humidity}%")
     # Robot vacuum settings
     # The cloud sends currentCleaningMode ('global' / 'zoneConfigured') and
     # cleaningStrategy ('auto' / 'quick' / 'quiet' / 'boost') as separate keys.
@@ -190,6 +198,12 @@ def expand_schedule_to_calendar_events(
     for group_idx, group in enumerate(groups, start=1):
         first = group[0]
         last = group[-1]
+        power_pair = len(group) == 2 and {
+            (event.raw.get("settings") or {}).get("fpwr") for event in group
+        } == {"ON", "OFF"}
+        if power_pair and (first.raw.get("settings") or {}).get("fpwr") == "OFF":
+            group = [last, first]
+            first, last = group
 
         start_t = _parse_hhmm(first.start_time)
         end_t = _parse_hhmm(last.start_time) if len(group) > 1 else None
@@ -201,7 +215,7 @@ def expand_schedule_to_calendar_events(
         # Dyson API uses 0=Sunday (JS convention), so convert:
         #   python_weekday = (dyson_day - 1) % 7
         weekdays: set[int] = set()
-        for ev in group:
+        for ev in (first,) if power_pair else group:
             for d in ev.days:
                 try:
                     weekdays.add((int(d) - 1) % 7)
@@ -232,7 +246,8 @@ def expand_schedule_to_calendar_events(
         # Walk dates in the local timezone to avoid boundary edge cases.
         local_start = range_start.astimezone(tz)
         local_end = range_end.astimezone(tz)
-        current_date = local_start.date()
+        # Include a late start on the previous day if its event still overlaps.
+        current_date = local_start.date() - timedelta(days=1)
         while current_date <= local_end.date():
             if current_date.weekday() in weekdays:
                 ev_start = datetime.combine(current_date, start_t, tzinfo=tz)

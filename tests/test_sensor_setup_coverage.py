@@ -208,7 +208,10 @@ class TestSensorSetupCapabilityPaths:
         assert "DysonVOCSensor" not in sensor_types
 
     @pytest.mark.asyncio
-    async def test_setup_with_extended_aq_formaldehyde_hchr_present(self):
+    @pytest.mark.parametrize(("model", "expected"), [("PH03", False), ("PH04", True)])
+    async def test_setup_with_extended_aq_formaldehyde_hchr_present(
+        self, model, expected
+    ):
         """Test Formaldehyde sensor creation when hchr data is present."""
         hass = MagicMock(spec=HomeAssistant)
         config_entry = MagicMock()
@@ -219,6 +222,7 @@ class TestSensorSetupCapabilityPaths:
         coordinator.device_capabilities = ["ExtendedAQ"]
         coordinator.device_category = ["ec"]
         coordinator.serial_number = "TEST-008"
+        coordinator.device.model = model
         coordinator.data = {"environmental-data": {"hchr": "0"}}
 
         hass.data = {DOMAIN: {config_entry.entry_id: coordinator}}
@@ -230,7 +234,7 @@ class TestSensorSetupCapabilityPaths:
         assert result is True
         entities = async_add_entities.call_args[0][0]
         sensor_types = [type(entity).__name__ for entity in entities]
-        assert "DysonFormaldehydeSensor" in sensor_types
+        assert ("DysonFormaldehydeSensor" in sensor_types) is expected
 
     @pytest.mark.asyncio
     async def test_setup_with_extended_aq_formaldehyde_hcho_present(self):

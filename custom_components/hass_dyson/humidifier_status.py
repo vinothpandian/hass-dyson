@@ -11,6 +11,23 @@ def value(state: dict[str, Any], key: str) -> Any:
     return result
 
 
+def humidity_percent(raw: Any) -> int | None:
+    """Decode a humidity percentage, including 0% and unavailable readings."""
+    try:
+        percent = int(raw)
+    except OverflowError, TypeError, ValueError:
+        return None
+    return percent if 0 <= percent <= 100 else None
+
+
+def current_humidity(data: dict[str, Any] | None, legacy: Any = None) -> int | None:
+    """Read the room sensor, falling back to legacy telemetry when absent."""
+    environmental = data.get("environmental-data") if isinstance(data, dict) else None
+    if isinstance(environmental, dict) and "hact" in environmental:
+        return humidity_percent(value(environmental, "hact"))
+    return humidity_percent(legacy) or None
+
+
 def target_key(state: dict[str, Any]) -> str:
     """Select the active humidity target."""
     return (

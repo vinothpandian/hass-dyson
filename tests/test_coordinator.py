@@ -1484,7 +1484,7 @@ class TestCoordinatorMQTTClientId:
                     coordinator, "_refine_capabilities_from_device_state", AsyncMock()
                 ):
                     await coordinator._create_cloud_device(
-                        device_info=MagicMock(),
+                        device_info=MagicMock(model="PH03"),
                         mqtt_credentials={
                             "mqtt_password": "pw",
                         },
@@ -1497,6 +1497,7 @@ class TestCoordinatorMQTTClientId:
             _, kwargs = mock_device_class.call_args
             assert kwargs.get("mqtt_client_id") == expected_id
             assert len(kwargs["mqtt_client_id"]) == 23
+            assert kwargs["model"] == "PH03"
 
     @pytest.mark.asyncio
     async def test_async_setup_manual_device_passes_mqtt_client_id(self):

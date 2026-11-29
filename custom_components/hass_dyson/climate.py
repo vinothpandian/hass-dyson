@@ -21,7 +21,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from .const import DOMAIN, celsius_to_decikelvin, decikelvin_to_celsius
 from .coordinator import DysonDataUpdateCoordinator
 from .entity import DysonEntity
-from .humidifier_status import target_key
+from .humidifier_status import current_humidity, humidity_percent, target_key
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -169,69 +169,20 @@ class DysonClimateEntity(DysonEntity, ClimateEntity):  # type: ignore[misc]
             self._attr_target_temperature = 20  # Default to 20°C
 
     def _update_humidity(self, device_data: dict[str, Any]) -> None:
-        """Update current and target humidity from humidifier entity (compatibility layer)."""
+        """Update humidity from the same readings as the humidifier entity."""
         if (
             not self.coordinator.device
             or "Humidifier" not in self.coordinator.device_capabilities
         ):
             return
 
-        # Get humidity values from humidifier entity through coordinator
-        # This provides a compatibility layer for automations expecting climate humidity
-        humidifier_entity_id = f"humidifier.{self.coordinator.serial_number.lower().replace('-', '_')}_humidifier"
-
-        try:
-            # Try to get state from humidifier entity if it exists
-            if self.hass and hasattr(self.hass, "states"):
-                humidifier_state = self.hass.states.get(humidifier_entity_id)
-                if humidifier_state:
-                    # Get current humidity from humidifier entity
-                    current_humidity = humidifier_state.attributes.get(
-                        "current_humidity"
-                    )
-                    if current_humidity is not None:
-                        self._attr_current_humidity = int(current_humidity)
-                    else:
-                        self._attr_current_humidity = None
-
-                    # Get target humidity from humidifier entity
-                    target_humidity = humidifier_state.attributes.get("humidity")
-                    if target_humidity is not None:
-                        self._attr_target_humidity = int(target_humidity)
-                    else:
-                        self._attr_target_humidity = 40  # Default to 40%
-                    return
-        except (ValueError, TypeError, AttributeError) as err:
-            _LOGGER.debug(
-                "Could not get humidity from humidifier entity %s: %s",
-                humidifier_entity_id,
-                err,
-            )
-
-        # Fallback to direct device data if humidifier entity not available yet
-        current_humidity = self.coordinator.device.get_state_value(
-            device_data, "humi", "0000"
-        )
-        try:
-            humidity_percent = int(current_humidity)
-            if current_humidity != "0000" and humidity_percent > 0:
-                self._attr_current_humidity = humidity_percent
-            else:
-                self._attr_current_humidity = None
-        except ValueError, TypeError:
-            self._attr_current_humidity = None
+        legacy = self.coordinator.device.get_state_value(device_data, "humi", None)
+        self._attr_current_humidity = current_humidity(self.coordinator.data, legacy)
 
         target_humidity = self.coordinator.device.get_state_value(
             device_data, target_key(device_data), "0040"
         )
-        try:
-            humidity_percent = int(target_humidity)
-            if target_humidity != "0000" and humidity_percent > 0:
-                self._attr_target_humidity = humidity_percent
-            else:
-                self._attr_target_humidity = 40
-        except ValueError, TypeError:
-            self._attr_target_humidity = 40
+        self._attr_target_humidity = humidity_percent(target_humidity) or 40
 
     def _update_fan_mode(self, device_data: dict[str, Any]) -> None:
         """Update focus/diffuse fan mode from device data (FocusMode-capable devices only)."""

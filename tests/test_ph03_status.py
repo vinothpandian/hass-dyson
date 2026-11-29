@@ -1,15 +1,21 @@
 """Humidify+Cool telemetry regression cases from upstream issue 553."""
 
+from unittest.mock import AsyncMock
+
 import pytest
 
 from custom_components.hass_dyson.binary_sensor import (
     DysonDeepCleanSensor,
     DysonProductErrorsSensor,
 )
+from custom_components.hass_dyson.climate import DysonClimateEntity
+from custom_components.hass_dyson.device import DysonDevice
 from custom_components.hass_dyson.humidifier import DysonHumidifierEntity
+from custom_components.hass_dyson.select import DysonOscillationModeSelect
 from custom_components.hass_dyson.sensor import (
     DysonCleaningTimeRemainingSensor,
     DysonHumidifierStatusSensor,
+    DysonHumiditySensor,
 )
 
 
@@ -26,6 +32,38 @@ def test_target(pure_mock_coordinator, pure_mock_sensor_entity, state, expected)
     entity = pure_mock_sensor_entity(DysonHumidifierEntity, pure_mock_coordinator)
     entity._handle_coordinator_update()
     assert entity.target_humidity == expected
+
+
+@pytest.mark.parametrize("entity_class", [DysonHumidifierEntity, DysonClimateEntity])
+@pytest.mark.parametrize(
+    ("environmental", "expected"),
+    [
+        ({"hact": "0052"}, 52),
+        ({"hact": "OFF"}, None),
+        ({"hact": ["0052", "0053"]}, 53),
+        ({"hact": "0000"}, 0),
+        ({"hact": "0101"}, None),
+        ({}, 45),
+    ],
+)
+def test_current_humidity(
+    pure_mock_coordinator,
+    pure_mock_sensor_entity,
+    entity_class,
+    environmental,
+    expected,
+):
+    pure_mock_coordinator.device_capabilities = ["Humidifier"]
+    pure_mock_coordinator.data = {
+        "product-state": {"fpwr": "ON", "humi": "0045"},
+        "environmental-data": environmental,
+    }
+    entity = pure_mock_sensor_entity(entity_class, pure_mock_coordinator)
+    entity._handle_coordinator_update()
+    assert entity.current_humidity == expected
+    sensor = pure_mock_sensor_entity(DysonHumiditySensor, pure_mock_coordinator)
+    sensor._handle_coordinator_update()
+    assert sensor.native_value == (expected if environmental else None)
 
 
 @pytest.mark.parametrize(
@@ -91,3 +129,39 @@ def test_fan_off_retains_oscillation_setting(
     entity._oscillation_supported = True
     entity._handle_coordinator_update()
     assert entity.oscillating is False
+
+
+async def test_zero_degree_oscillation(pure_mock_coordinator):
+    """Distinguish a stationary preset from pressing pause on a 90° sweep."""
+    pure_mock_coordinator.device_type = "358E"
+    pure_mock_coordinator.device_capabilities = ["Humidifier", "AdvanceOscillationDay1"]
+    pure_mock_coordinator.data = {"product-state": {"ancp": "0000", "oson": "OFF"}}
+    pure_mock_coordinator.device.set_oscillation_preset = AsyncMock()
+    entity = DysonOscillationModeSelect(pure_mock_coordinator)
+    assert entity.current_option == "0°"
+    assert "0°" in entity.options
+    await entity.async_select_option("0°")
+    pure_mock_coordinator.device.set_oscillation_preset.assert_awaited_once_with(0)
+
+    pure_mock_coordinator.data = {"product-state": {"ancp": "0090", "oson": "OFF"}}
+    assert entity._detect_mode_from_angles() == "90°"
+
+    pure_mock_coordinator.device_type = "438K"
+    assert "0°" not in DysonOscillationModeSelect(pure_mock_coordinator).options
+
+
+async def test_zero_degree_command(pure_mock_coordinator):
+    device = pure_mock_coordinator.device
+    device.send_command = AsyncMock()
+    await DysonDevice.set_oscillation_preset(device, 0)
+    device.send_command.assert_awaited_once_with(
+        "STATE-SET", {"ancp": "0000", "oson": "OFF"}
+    )
+
+
+def test_retail_model_is_shown_separately_from_mqtt_prefix(pure_mock_hass):
+    device = DysonDevice(
+        pure_mock_hass, "TEST-SERIAL", "test", "test", "358K", model="PH03"
+    )
+    assert device.device_info["model"] == "PH03"
+    assert device.device_info["model_id"] == "358K"

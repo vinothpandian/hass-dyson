@@ -85,6 +85,7 @@ class TestDysonHumidifierEntity:
         self, pure_mock_coordinator, pure_mock_sensor_entity
     ):
         """Test state update when humidifier is in normal mode."""
+        pure_mock_coordinator.data["environmental-data"] = {}
         pure_mock_coordinator.data["product-state"] = {
             "hume": "HUMD",
             "haut": "OFF",
@@ -106,6 +107,7 @@ class TestDysonHumidifierEntity:
         self, pure_mock_coordinator, pure_mock_sensor_entity
     ):
         """Test state update when humidifier is in auto mode."""
+        pure_mock_coordinator.data["environmental-data"] = {}
         pure_mock_coordinator.data["product-state"] = {
             "hume": "OFF",
             "haut": "ON",
@@ -144,6 +146,7 @@ class TestDysonHumidifierEntity:
         self, pure_mock_coordinator, pure_mock_sensor_entity
     ):
         """Test humidity update with invalid data."""
+        pure_mock_coordinator.data["environmental-data"] = {}
         pure_mock_coordinator.data["product-state"] = {
             "hume": "HUMD",
             "haut": "OFF",
@@ -347,6 +350,7 @@ class TestHumidifierEdgeCases:
     ):
         """Test humidity values at boundaries."""
         # Test minimum humidity
+        pure_mock_coordinator.data["environmental-data"] = {}
         pure_mock_coordinator.data["product-state"] = {
             "hume": "HUMD",
             "haut": "OFF",

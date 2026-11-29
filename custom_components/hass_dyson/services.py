@@ -1680,7 +1680,7 @@ def _extract_enhanced_device_info(device) -> dict[str, Any]:
     # Extract connection category
     connection_category = getattr(device, "connection_category", None)
     if connection_category:
-        device_info["connection_category"] = connection_category
+        device_info["connection_category"] = _convert_to_string(connection_category)
 
     # Try to extract enhanced info from connected_configuration
     connected_config = getattr(device, "connected_configuration", None)

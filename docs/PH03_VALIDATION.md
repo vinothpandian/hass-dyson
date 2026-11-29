@@ -1,7 +1,58 @@
 # PH03 support and device validation
 
-This patch improves Humidify+Cool reporting. It is not a claim that every PH03
-firmware feature has been tested on hardware.
+Use HACS beta `v0.39.1b1` (`c9c20a9`) as the baseline. Run the same checklist
+on the beta and the candidate on a label-confirmed PH03. Count a row as passed
+when its control and readback work through Home Assistant, or when its reporting
+matches the machine for a read-only feature. Record any safe test that requires
+a naturally occurring condition as pending until that condition occurs.
+
+| Workflow | Pass condition |
+| --- | --- |
+| Power | On and off work, and oscillation is false in standby |
+| Manual airflow | The fan reports each selected speed on the 1–10 scale |
+| Auto purification | Auto can be set and the state reflects the remote or MyDyson |
+| Airflow direction | Forward and diffused commands match the physical airflow |
+| Oscillation | The documented 0°, 45°, 90° and Breeze modes work, including pause and resume |
+| Night mode | The switch agrees with the physical display and remote |
+| Sleep timer | Set and cancel are reflected in Home Assistant and on the device |
+| Manual humidification | On, off and every supported target are reflected in the app |
+| Auto humidification | Auto, effective target, and actual humidifying or idle state agree with device telemetry |
+| Room humidity and temperature | Live readings agree across the app and the relevant sensors |
+| Continuous monitoring | The app can switch it and reflects the device's selected state |
+| Live air quality | PM2.5, PM10, VOC, and NO₂ match the reported readings |
+| Air-quality history | Home Assistant shows recorded air-quality history |
+| Water hardness | Each setting round-trips and the original setting is restored |
+| Water warnings and faults | A naturally occurring warning or fault appears and clears after normal recovery |
+| Filter maintenance | Filter life and the replacement indication agree with the device |
+| Deep-clean maintenance | Due status, an active countdown, and cycle completion agree with the device |
+| MyDyson schedules | An existing schedule appears in Home Assistant and verified safe edits round-trip |
+| Reconnect | Readings recover after a connection loss and settings stay intact |
+
+Count incomplete or unverified rows on both versions and report both counts.
+The 10x target requires the candidate count to be at most one tenth of the beta
+count. Keep cloud limitations and physical maintenance requirements in the results,
+with the observed limit for each affected row.
+
+## Baseline observations
+
+HACS reports `v0.39.1b1` installed. Both the authenticated Dyson manifest and
+[Dyson Canada's model lookup](https://www.dysoncanada.ca/en/support/journey/troubleshooting/369093-01)
+identify the connected machine as PH03 White/Silver. It reports MQTT product
+code `358K`. Other models can share that code, so use the retail model when
+verifying PH03-specific behavior.
+
+- Home Assistant reported fan speed 40% after setting it from 50%, then reported
+  the restored 50%. Night mode, continuous monitoring, airflow direction, Auto
+  purification, sleep timer set/cancel, and 45°/90°/Breeze oscillation also
+  reported the expected changes in Home Assistant. The original settings were
+  restored. Physical airflow and movement still need direct observation.
+- The humidity sensor reported 50%. The humidifier entity reported no current
+  humidity while showing a 55% Auto target. The candidate uses the room sensor
+  reading in the humidifier and climate entities.
+- Home Assistant had recorded indoor air-quality statistics. The connected device
+  reported a disabled Dyson schedule and no active events. The beta calendar
+  reads schedules from Dyson.
+- The device reported a cloud connection. The local hostname lookup failed.
 
 ## Changes
 
@@ -61,10 +112,10 @@ capabilities. PH03 is not a formaldehyde-sensing model.
 10. Restart Home Assistant and check initial states. Test ordinary connection
     recovery and confirm entities update without changing settings themselves.
 
-No access to the user's Home Assistant or purifier is configured in this checkout.
-Installing the patch and validating physical behavior remain separate steps.
-Native Dyson app schedule synchronization and all firmware-specific codes are
-not verified. Home Assistant automations can schedule the exposed controls.
+The live Home Assistant instance runs the beta. The candidate needs installation
+before the physical comparison can begin. The Dyson calendar shows schedules
+read from MyDyson. Use Home Assistant automations to schedule the controls from
+Home Assistant. Editing MyDyson schedules from Home Assistant remains unverified.
 
 ## Evidence
 

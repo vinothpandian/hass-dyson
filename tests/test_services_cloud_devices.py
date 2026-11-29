@@ -8,6 +8,7 @@ These tests cover the cloud device management functionality including:
 - Multiple account management
 """
 
+import json
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -18,6 +19,30 @@ from custom_components.hass_dyson.const import DOMAIN
 
 class TestHandleGetCloudDevices:
     """Test the main _handle_get_cloud_devices service handler."""
+
+    def test_sanitized_cloud_device_model_is_serializable(self):
+        from libdyson_rest.models.device import ConnectionCategory, Device
+
+        from custom_components.hass_dyson.services import (
+            _create_sanitized_device_info_from_cloud_device,
+        )
+
+        device = Device.from_dict(
+            {
+                "category": "ec",
+                "connectionCategory": "lecAndWifi",
+                "model": "PH03",
+                "name": "Test purifier",
+                "serialNumber": "TEST-SERIAL",
+                "type": "358E",
+            }
+        )
+        result = json.loads(
+            json.dumps(_create_sanitized_device_info_from_cloud_device(device))
+        )
+        assert result["model"] == "PH03"
+        assert result["connection_category"] == ConnectionCategory.LEC_AND_WIFI.value
+        assert result["serial_number"] == "***HIDDEN***"
 
     @pytest.mark.asyncio
     @patch("custom_components.hass_dyson.services._find_cloud_coordinators")

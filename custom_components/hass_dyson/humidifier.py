@@ -19,7 +19,7 @@ from .const import DOMAIN
 from .coordinator import DysonDataUpdateCoordinator
 from .device_utils import mask_serial
 from .entity import DysonEntity
-from .humidifier_status import target_key
+from .humidifier_status import current_humidity, humidity_percent, target_key, value
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -124,33 +124,14 @@ class DysonHumidifierEntity(DysonEntity, HumidifierEntity):  # type: ignore[misc
         if not self.coordinator.device:
             return
 
-        # Current humidity (if available)
-        current_humidity = self.coordinator.device.get_state_value(
-            device_data, "humi", "0000"
-        )
-        try:
-            humidity_percent = int(current_humidity)
-            # Only set humidity if we have a valid reading (not default 0000)
-            if current_humidity != "0000" and humidity_percent > 0:
-                self._attr_current_humidity = humidity_percent
-            else:
-                self._attr_current_humidity = None
-        except ValueError, TypeError:
-            self._attr_current_humidity = None
+        legacy = self.coordinator.device.get_state_value(device_data, "humi", None)
+        self._attr_current_humidity = current_humidity(self.coordinator.data, legacy)
 
         # Target humidity
         target_humidity = self.coordinator.device.get_state_value(
             device_data, target_key(device_data), "0040"
         )
-        try:
-            humidity_percent = int(target_humidity)
-            # Only set target humidity if we have a valid reading
-            if target_humidity != "0000" and humidity_percent > 0:
-                self._attr_target_humidity = humidity_percent
-            else:
-                self._attr_target_humidity = 40  # Default to 40%
-        except ValueError, TypeError:
-            self._attr_target_humidity = 40  # Default to 40%
+        self._attr_target_humidity = humidity_percent(target_humidity) or 40
 
     async def async_turn_on(self, **kwargs: Any) -> None:
         """Turn the humidifier on."""
@@ -355,8 +336,6 @@ class DysonHumidifierEntity(DysonEntity, HumidifierEntity):  # type: ignore[misc
         attributes["humidity_auto_raw"] = humidity_auto
         attributes["current_humidity_raw"] = current_humidity_raw
         attributes["target_humidity_raw"] = target_humidity_raw
-
-        from .humidifier_status import value
 
         for key in ("msta", "rect", "oscs", "clcr", "psta", "ercd", "wacd"):
             attributes[key] = value(device_data, key)

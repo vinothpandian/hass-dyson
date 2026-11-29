@@ -87,6 +87,7 @@ from .const import (
 from .coordinator import DysonDataUpdateCoordinator, TTLCache
 from .device_utils import mask_serial
 from .entity import DysonEntity
+from .humidifier_status import current_humidity
 from .spot_scrub_coverage import get_coverage_recorder, zone_at
 from .vacuum import _clean_maps_cache, fetch_clean_maps
 
@@ -1123,6 +1124,7 @@ async def async_setup_entry(  # noqa: C901
         capabilities = coordinator.device_capabilities or []
         device_category = coordinator.device_category or []
         device_serial = coordinator.serial_number
+        has_formaldehyde_hardware = getattr(coordinator.device, "model", None) != "PH03"
 
         _LOGGER.debug(
             "Setting up sensors for device %s with capabilities: %s, category: %s",
@@ -1239,7 +1241,7 @@ async def async_setup_entry(  # noqa: C901
                 )
                 entities.append(DysonVOCSensor(coordinator))
 
-            if "hchr" in env_data or "hcho" in env_data:
+            if has_formaldehyde_hardware and ("hchr" in env_data or "hcho" in env_data):
                 _LOGGER.debug(
                     "Adding Formaldehyde sensor for device %s - HCHO data detected",
                     device_serial,
@@ -1426,10 +1428,12 @@ async def async_setup_entry(  # noqa: C901
         # Add formaldehyde sensor for devices with Formaldehyde capability (manual testing placeholder)
         # Only add if NOT already covered by ExtendedAQ capability to prevent duplicates
         # Formaldehyde capability forces sensor creation for UI testing (regardless of data presence)
-        if has_any_capability_safe(
-            capabilities, [CAPABILITY_FORMALDEHYDE]
-        ) and not has_any_capability_safe(
-            capabilities, [CAPABILITY_EXTENDED_AQ, "extended_aq", "extendedAQ"]
+        if (
+            has_formaldehyde_hardware
+            and has_any_capability_safe(capabilities, [CAPABILITY_FORMALDEHYDE])
+            and not has_any_capability_safe(
+                capabilities, [CAPABILITY_EXTENDED_AQ, "extended_aq", "extendedAQ"]
+            )
         ):
             _LOGGER.debug(
                 "Adding formaldehyde sensor for device %s - Formaldehyde capability (forced creation for UI testing)",
@@ -1772,92 +1776,7 @@ class DysonHumiditySensor(DysonEntity, SensorEntity):
 
     def _handle_coordinator_update(self) -> None:
         """Handle updated data from the coordinator."""
-        device_serial = self.coordinator.serial_number
-
-        try:
-            old_value = self._attr_native_value
-            new_value = None
-
-            # Get environmental data from coordinator
-            env_data = (
-                self.coordinator.data.get("environmental-data", {})
-                if self.coordinator.data
-                else {}
-            )
-            humidity_raw = env_data.get("hact")
-
-            if humidity_raw is not None:
-                try:
-                    # Handle "OFF" as a valid state when sensors are inactive
-                    if humidity_raw == "OFF":
-                        _LOGGER.debug(
-                            "Humidity sensor inactive for device %s: %s",
-                            device_serial,
-                            humidity_raw,
-                        )
-                        new_value = None
-                    else:
-                        # Convert and validate the humidity value
-                        # libdyson-neon shows hact as 4-digit string: "0030" = 30%, "0058" = 58%
-                        humidity_value = int(humidity_raw)
-                        if not (0 <= humidity_value <= 100):
-                            _LOGGER.warning(
-                                "Invalid humidity value for device %s: %s%% (expected 0-100)",
-                                device_serial,
-                                humidity_value,
-                            )
-                            new_value = None
-                        else:
-                            new_value = humidity_value
-                            _LOGGER.debug(
-                                "Humidity conversion for %s: %s -> %d%%",
-                                device_serial,
-                                humidity_raw,
-                                new_value,
-                            )
-                except ValueError, TypeError:
-                    _LOGGER.warning(
-                        "Invalid humidity value format for device %s: %s",
-                        device_serial,
-                        humidity_raw,
-                    )
-                    new_value = None
-
-            self._attr_native_value = new_value
-
-            if new_value is not None:
-                _LOGGER.debug(
-                    "Humidity sensor updated for %s: %s -> %s%%",
-                    device_serial,
-                    old_value,
-                    new_value,
-                )
-            else:
-                _LOGGER.debug(
-                    "Humidity sensor update: no valid humidity data for device %s",
-                    device_serial,
-                )
-
-        except (KeyError, AttributeError) as err:
-            _LOGGER.debug(
-                "Humidity data not available for device %s: %s", device_serial, err
-            )
-            self._attr_native_value = None
-        except (ValueError, TypeError) as err:
-            _LOGGER.warning(
-                "Invalid humidity data format for device %s: %s", device_serial, err
-            )
-            self._attr_native_value = None
-        except Exception as err:
-            _LOGGER.error(
-                "Unexpected error updating humidity sensor for device %s: %s",
-                device_serial,
-                err,
-            )
-            self._attr_native_value = None
-
-        self.async_write_ha_state()
-
+        self._attr_native_value = current_humidity(self.coordinator.data)
         super()._handle_coordinator_update()
 
 

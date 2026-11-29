@@ -1675,6 +1675,7 @@ class DysonDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             cloud_credential_data,
             self._device_category,
             mqtt_client_id=mqtt_client_id,
+            model=getattr(device_info, "model", None),
         )
 
         # Set firmware version in the device for proper device info
