@@ -54,6 +54,30 @@ verifying PH03-specific behavior.
   reads schedules from Dyson.
 - The device reported a cloud connection. The local hostname lookup failed.
 
+## Candidate observations
+
+Home Assistant loaded HACS beta [v0.39.1b2](https://github.com/vinothpandian/hass-dyson/releases/tag/v0.39.1b2)
+after a restart and the existing PH03 entities reconnected. The registry reports
+retail model PH03 and MQTT code `358K` separately.
+
+- The room sensor, humidifier, and climate entity agreed at 50% humidity.
+- Manual humidification mode and target changes were reported in Home Assistant.
+  The original manual target and Auto mode were restored.
+- The 0° option appeared, but the stationary preset did not round-trip on this
+  firmware with oscillation paused at 90°. The prior 90° setting was restored.
+  The control is omitted in `v0.39.1b3` while this row remains pending. Capture
+  a MyDyson or remote transition before implementing another command.
+- The pre-existing HCHO entity was unavailable after the candidate loaded. PH03
+  has no formaldehyde sensor. Existing entity registry records were preserved.
+- No MyDyson schedule was present at baseline. The overnight calendar case has
+  a regression test and still needs a real schedule for comparison. The b2
+  schedule query wrongly used the retail model in place of the protocol code.
+  The b3 candidate fixes that lookup.
+
+Local tests passed on the baseline and b2. The work adds no runtime dependencies
+or custom frontend code. The PH03 workflow checklist still has pending rows, so
+the 10x comparison is unverified.
+
 ## Changes
 
 - Humidifier activity comes from msta, with power/off state taking precedence.
@@ -112,10 +136,9 @@ capabilities. PH03 is not a formaldehyde-sensing model.
 10. Restart Home Assistant and check initial states. Test ordinary connection
     recovery and confirm entities update without changing settings themselves.
 
-The live Home Assistant instance runs the beta. The candidate needs installation
-before the physical comparison can begin. The Dyson calendar shows schedules
-read from MyDyson. Use Home Assistant automations to schedule the controls from
-Home Assistant. Editing MyDyson schedules from Home Assistant remains unverified.
+The Dyson calendar shows schedules read from MyDyson. Use Home Assistant
+automations to schedule the controls from Home Assistant. Editing MyDyson
+schedules from Home Assistant remains unverified.
 
 ## Evidence
 

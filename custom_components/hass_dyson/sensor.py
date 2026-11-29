@@ -4071,24 +4071,33 @@ _schedule_cache = TTLCache(5 * 60)  # 5-min TTL so schedule changes surface quic
 def _device_product_type(coordinator: DysonDataUpdateCoordinator) -> str | None:
     """Return the device's productType code (e.g. '438K') for query params.
 
-    Priority: config-entry product_type → device-registry model → None.
-    cmgrayb's manifest extractor often stores 'unknown'; the device registry
-    'model' field carries the real code in that case.
+    Prefer the configured code, then the connected MQTT prefix. Registry
+    entries from older versions may still store that code in the model field.
     """
-    pt = coordinator.config_entry.data.get("product_type")
-    if pt and str(pt).lower() != "unknown":
-        return str(pt)
-    # Fall back to the device-registry model. coordinator doesn't expose this
-    # directly; query the registry through hass if available.
+    for product_type in (
+        coordinator.config_entry.data.get("product_type"),
+        getattr(coordinator.device, "mqtt_prefix", None),
+    ):
+        if isinstance(product_type, str) and product_type.lower() not in (
+            "",
+            "unknown",
+        ):
+            return product_type
+
     try:
         from homeassistant.helpers import device_registry as dr
 
         dev_reg = dr.async_get(coordinator.hass)
-        d = dev_reg.async_get_device_by_identifier(
+        device = dev_reg.async_get_device_by_identifier(
             (DOMAIN, coordinator.serial_number), coordinator.config_entry.entry_id
         )
-        if d and d.model and str(d.model).lower() not in ("unknown", ""):
-            return d.model
+        if device:
+            product_type = device.model_id or device.model
+            if isinstance(product_type, str) and product_type.lower() not in (
+                "",
+                "unknown",
+            ):
+                return product_type
     except Exception:  # noqa: BLE001
         pass
     return None

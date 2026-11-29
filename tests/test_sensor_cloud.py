@@ -476,6 +476,17 @@ class TestDysonDailyAirQualitySensor:
 class TestDysonScheduledEventsSensor:
     """Tests for DysonScheduledEventsSensor."""
 
+    def test_product_type_uses_connected_protocol_code(self, mock_coordinator):
+        from custom_components.hass_dyson.sensor import _device_product_type
+
+        mock_coordinator.config_entry.data = {"product_type": "unknown"}
+        mock_coordinator.device.mqtt_prefix = "358K"
+        with patch("homeassistant.helpers.device_registry.async_get") as registry:
+            device = registry.return_value.async_get_device_by_identifier.return_value
+            device.model = "PH03"
+            device.model_id = "358K"
+            assert _device_product_type(mock_coordinator) == "358K"
+
     @pytest.mark.asyncio
     async def test_async_added_to_hass_registers_timer(self, mock_coordinator):
         """async_added_to_hass should register a periodic interval callback."""

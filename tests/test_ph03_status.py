@@ -1,7 +1,5 @@
 """Humidify+Cool telemetry regression cases from upstream issue 553."""
 
-from unittest.mock import AsyncMock
-
 import pytest
 
 from custom_components.hass_dyson.binary_sensor import (
@@ -11,7 +9,6 @@ from custom_components.hass_dyson.binary_sensor import (
 from custom_components.hass_dyson.climate import DysonClimateEntity
 from custom_components.hass_dyson.device import DysonDevice
 from custom_components.hass_dyson.humidifier import DysonHumidifierEntity
-from custom_components.hass_dyson.select import DysonOscillationModeSelect
 from custom_components.hass_dyson.sensor import (
     DysonCleaningTimeRemainingSensor,
     DysonHumidifierStatusSensor,
@@ -129,34 +126,6 @@ def test_fan_off_retains_oscillation_setting(
     entity._oscillation_supported = True
     entity._handle_coordinator_update()
     assert entity.oscillating is False
-
-
-async def test_zero_degree_oscillation(pure_mock_coordinator):
-    """Distinguish a stationary preset from pressing pause on a 90° sweep."""
-    pure_mock_coordinator.device_type = "358E"
-    pure_mock_coordinator.device_capabilities = ["Humidifier", "AdvanceOscillationDay1"]
-    pure_mock_coordinator.data = {"product-state": {"ancp": "0000", "oson": "OFF"}}
-    pure_mock_coordinator.device.set_oscillation_preset = AsyncMock()
-    entity = DysonOscillationModeSelect(pure_mock_coordinator)
-    assert entity.current_option == "0°"
-    assert "0°" in entity.options
-    await entity.async_select_option("0°")
-    pure_mock_coordinator.device.set_oscillation_preset.assert_awaited_once_with(0)
-
-    pure_mock_coordinator.data = {"product-state": {"ancp": "0090", "oson": "OFF"}}
-    assert entity._detect_mode_from_angles() == "90°"
-
-    pure_mock_coordinator.device_type = "438K"
-    assert "0°" not in DysonOscillationModeSelect(pure_mock_coordinator).options
-
-
-async def test_zero_degree_command(pure_mock_coordinator):
-    device = pure_mock_coordinator.device
-    device.send_command = AsyncMock()
-    await DysonDevice.set_oscillation_preset(device, 0)
-    device.send_command.assert_awaited_once_with(
-        "STATE-SET", {"ancp": "0000", "oson": "OFF"}
-    )
 
 
 def test_retail_model_is_shown_separately_from_mqtt_prefix(pure_mock_hass):

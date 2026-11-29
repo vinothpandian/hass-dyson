@@ -123,8 +123,6 @@ class DysonOscillationModeSelect(DysonEntity, SelectEntity):
         # Breeze mode is only available on devices that also have Humidifier capability
         if "Humidifier" in coordinator.device_capabilities:
             self._attr_options.insert(self._attr_options.index("Custom"), "Breeze")
-            if coordinator.device_type in ("358", "358E", "358K", "PH03"):
-                self._attr_options.insert(0, "0°")
         # ``_saved_sweep_midpoint`` stores the HA-computed midpoint of osal/osau
         # (i.e. (osal + osau) / 2) before entering 350° mode so that the fan's
         # pointing direction can be restored when the user leaves 350° mode.
@@ -200,8 +198,6 @@ class DysonOscillationModeSelect(DysonEntity, SelectEntity):
 
         ancp = self.coordinator.device.get_state_value(product_state, "ancp", "")
 
-        if ancp == "0000" and "0°" in self._attr_options:
-            return "0°"
         if ancp == "BRZE" and "Breeze" in self._attr_options:
             return "Breeze"
 
@@ -404,9 +400,6 @@ class DysonOscillationModeSelect(DysonEntity, SelectEntity):
             return
 
         try:
-            if option == "0°" and option in self._attr_options:
-                await self.coordinator.device.set_oscillation_preset(0)
-                return
             if option == "Breeze":
                 await self.coordinator.device.set_oscillation_breeze()
                 return

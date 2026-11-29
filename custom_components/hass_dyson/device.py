@@ -3719,8 +3719,8 @@ class DysonDevice:
         """Set oscillation to a named preset angle.
 
         Uses ``ancp`` (Angle Current Preset) to select the pre-defined
-        oscillation angle. A nonzero preset starts oscillation. The stationary
-        0° preset turns oscillation off.
+        oscillation angle.  ``oson=ON`` is always included so that selecting
+        a preset activates oscillation, matching the Dyson app.
 
         When *lower* and *upper* are provided the command includes explicit
         ``osal``/``osau`` values.  This is required when the device is in
@@ -3728,22 +3728,22 @@ class DysonDevice:
         on without a valid sweep range.
 
         Args:
-            preset_angle: One of 0, 45, 90, 180, or 350 degrees.
+            preset_angle: One of 45, 90, 180, or 350 degrees.
             lower: Optional lower oscillation angle in degrees (0-350).
             upper: Optional upper oscillation angle in degrees (0-350).
 
         Raises:
             ValueError: If *preset_angle* is not one of the supported values.
         """
-        if preset_angle not in (0, 45, 90, 180, 350):
+        if preset_angle not in (45, 90, 180, 350):
             raise ValueError(
-                f"Invalid preset angle {preset_angle}°. Must be 0, 45, 90, 180, or 350."
+                f"Invalid preset angle {preset_angle}°. Must be 45, 90, 180, or 350."
             )
 
         ancp_str = f"{preset_angle:04d}"
         command: dict[str, str] = {
             "ancp": ancp_str,  # Angle Current Preset (e.g. "0045")
-            "oson": "ON" if preset_angle else "OFF",
+            "oson": "ON",  # Selecting a preset always enables oscillation
         }
         if lower is not None and upper is not None:
             command["osal"] = f"{lower:04d}"  # Oscillation angle lower
